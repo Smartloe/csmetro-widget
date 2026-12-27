@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">长沙地铁到站</string>
+    <string name="widget_description">显示指定站点实时到站时间</string>
+</resources>
