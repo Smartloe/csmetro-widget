@@ -2,6 +2,10 @@ package com.chenxiray.csmetrowidget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import org.bouncycastle.asn1.gm.GMNamedCurves;
 import org.bouncycastle.asn1.x9.X9ECParameters;
@@ -10,6 +14,7 @@ import org.bouncycastle.crypto.params.ECPublicKeyParameters;
 import org.bouncycastle.crypto.params.ParametersWithID;
 import org.bouncycastle.crypto.signers.SM2Signer;
 import org.bouncycastle.math.ec.ECPoint;
+import org.junit.Assume;
 import org.junit.Test;
 
 import java.math.BigInteger;
@@ -17,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Calendar;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class MetroApiTest {
@@ -86,5 +92,68 @@ public class MetroApiTest {
         c.set(2026, Calendar.DECEMBER, 27, 15, 4, 5);
         c.set(Calendar.MILLISECOND, 0);
         assertEquals("20261227150405", MetroApi.generateSendTms(c.getTimeInMillis()));
+    }
+
+    @Test
+    public void parseStationsSortsBySequenceAndTerminus() throws Exception {
+        String resp = "{\"code\":\"0000\",\"data\":{\"lines\":[{\"lineCode\":\"01\",\"lineName\":\"一号线\",\"stations\":["
+                + "{\"stationCode\":\"0102\",\"stationName\":\"B\",\"sequence\":\"02\",\"status\":\"1\"},"
+                + "{\"stationCode\":\"0101\",\"stationName\":\"A\",\"sequence\":\"01\",\"status\":\"1\"},"
+                + "{\"stationCode\":\"0103\",\"stationName\":\"C\",\"sequence\":\"03\",\"status\":\"1\"}]}]}}";
+        List<MetroApi.Line> lines = MetroApi.parseStations(resp);
+        assertEquals(1, lines.size());
+        MetroApi.Line line = lines.get(0);
+        assertEquals("01", line.code);
+        assertEquals("一号线", line.name);
+        assertEquals("A", line.stations.get(0).name);
+        assertEquals("B", line.stations.get(1).name);
+        assertEquals("C", line.stations.get(2).name);
+        assertEquals("C", line.terminusName(0));
+        assertEquals("A", line.terminusName(1));
+    }
+
+    @Test
+    public void errorEnvelopeThrows() {
+        try {
+            MetroApi.parseStations("{\"code\":\"500\"}");
+            fail("expected ApiException");
+        } catch (MetroApi.ApiException e) {
+            assertTrue(e.getMessage().contains("500"));
+        }
+    }
+
+    @Test
+    public void buildRequestJsonHasNestedDataAndSign() {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("stationId", "0101");
+        payload.put("direction", 0);
+        JsonObject obj = JsonParser.parseString(MetroApi.buildRequestJson(payload)).getAsJsonObject();
+        for (String k : new String[]{"version", "servId", "sequence", "sendTms", "phoneOS", "phoneOSVersion", "signType", "sign"}) {
+            assertTrue("missing " + k, obj.has(k) && !obj.get(k).getAsString().isEmpty());
+        }
+        assertEquals("01", obj.get("version").getAsString());
+        assertEquals("00990000", obj.get("servId").getAsString());
+        JsonObject data = obj.getAsJsonObject("data");
+        assertEquals("0101", data.get("stationId").getAsString());
+        assertEquals(0, data.get("direction").getAsInt());
+        assertTrue(obj.get("sign").getAsString().length() > 40);
+        JsonObject empty = JsonParser.parseString(MetroApi.buildRequestJson(new LinkedHashMap<>())).getAsJsonObject();
+        assertTrue(empty.get("data").isJsonPrimitive() && empty.get("data").getAsString().equals(""));
+    }
+
+    @Test
+    public void predictLive() {
+        try {
+            MetroApi.PredictResult r = MetroApi.predict("0101", 0);
+            assertTrue(r.firstArrivalTime.matches("\\d{2}:\\d{2}"));
+            assertTrue(r.secondArrivalTime.matches("\\d{2}:\\d{2}"));
+            assertTrue(r.firstMetroTime.matches("\\d{2}:\\d{2}"));
+            assertTrue(r.lastMetroTime.matches("\\d{2}:\\d{2}"));
+            List<MetroApi.Line> lines = MetroApi.fetchStations(MetroApi.fetchStationVersion());
+            assertTrue(lines.size() >= 7);
+            assertTrue(lines.get(0).stations.size() > 0);
+        } catch (MetroApi.ApiException e) {
+            Assume.assumeNoException(e);
+        }
     }
 }
