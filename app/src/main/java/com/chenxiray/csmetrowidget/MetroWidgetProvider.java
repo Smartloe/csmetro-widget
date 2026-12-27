@@ -53,15 +53,20 @@ public class MetroWidgetProvider extends AppWidgetProvider {
         if (!ACTION_REFRESH.equals(action) && !ACTION_TAP.equals(action)) {
             return;
         }
-        RefreshScheduler.schedule(context);
         int widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
-        int[] ids = widgetId == AppWidgetManager.INVALID_APPWIDGET_ID
-                ? AppWidgetManager.getInstance(context)
-                .getAppWidgetIds(new ComponentName(context, MetroWidgetProvider.class))
-                : new int[]{widgetId};
-        if (ids == null || ids.length == 0) {
+        int[] live = AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(new ComponentName(context, MetroWidgetProvider.class));
+        if (live == null || live.length == 0) {
+            // 已没有存活的小组件：取消闹钟，避免空转重挂
+            RefreshScheduler.cancel(context);
             return;
         }
+        int[] ids = resolveTargets(widgetId, live);
+        if (ids.length == 0) {
+            // 请求针对的是已删除的小组件，忽略
+            return;
+        }
+        RefreshScheduler.schedule(context);
         final Context appCtx = context.getApplicationContext();
         final PendingResult pending = goAsync();
         final AtomicBoolean finished = new AtomicBoolean(false);
@@ -87,6 +92,22 @@ public class MetroWidgetProvider extends AppWidgetProvider {
         new Handler(Looper.getMainLooper()).postDelayed(finishOnce, 9000);
     }
 
+    /** 把请求目标（INVALID 表示全部）与当前存活的小组件 id 求交；过期的目标返回空数组。 */
+    static int[] resolveTargets(int requestedId, int[] liveIds) {
+        if (liveIds == null || liveIds.length == 0) {
+            return new int[0];
+        }
+        if (requestedId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            return liveIds;
+        }
+        for (int id : liveIds) {
+            if (id == requestedId) {
+                return new int[]{requestedId};
+            }
+        }
+        return new int[0];
+    }
+
     private static void refreshOne(Context context, int widgetId) {
         WidgetConfig cfg = ConfigStore.getConfig(context, widgetId);
         if (cfg == null) {
@@ -97,11 +118,29 @@ public class MetroWidgetProvider extends AppWidgetProvider {
         String label = new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(now));
         try {
             MetroApi.PredictResult r = MetroApi.predict(cfg.stationCode, cfg.direction);
+            if (!sameConfig(context, widgetId, cfg)) {
+                return;
+            }
             ConfigStore.saveSuccess(context, widgetId, r, label, now);
         } catch (Exception e) {
+            if (!sameConfig(context, widgetId, cfg)) {
+                return;
+            }
             ConfigStore.saveError(context, widgetId, e.getMessage(), label, now);
         }
         WidgetRenderer.update(context, widgetId);
+    }
+
+    private static boolean sameConfig(Context context, int widgetId, WidgetConfig before) {
+        WidgetConfig cur = ConfigStore.getConfig(context, widgetId);
+        return cur != null
+                && eq(before.lineCode, cur.lineCode)
+                && eq(before.stationCode, cur.stationCode)
+                && before.direction == cur.direction;
+    }
+
+    private static boolean eq(String a, String b) {
+        return a == null ? b == null : a.equals(b);
     }
 
     /** 立即触发某个小组件刷新（配置保存后调用，也用于点按刷新）。 */

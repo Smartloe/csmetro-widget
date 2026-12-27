@@ -31,6 +31,11 @@ public final class WidgetText {
             return vm;
         }
         vm.configured = true;
+        if (r != null && r.stationCode != null
+                && (!r.stationCode.equals(cfg.stationCode) || r.direction != cfg.direction)) {
+            // 缓存结果属于旧配置（改了站点/方向），不能拿旧到站时间冒充新站数据
+            r = null;
+        }
         vm.badge = LineStyle.badge(cfg.lineCode, cfg.lineName);
         vm.station = cfg.stationName == null ? "" : cfg.stationName;
         vm.direction = "往 " + (cfg.terminusName == null ? "" : cfg.terminusName) + " →";

@@ -2,6 +2,7 @@ package com.chenxiray.csmetrowidget;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -203,8 +204,13 @@ public class MainActivity extends Activity {
         titleView.setText("长沙地铁到站");
         hintView.setText("在桌面长按空白处 → 添加小部件 → 长沙地铁到站。\n点击下方已添加的组件可重新选择线路、站点和方向。");
         rows.clear();
+        int[] live = AppWidgetManager.getInstance(this)
+                .getAppWidgetIds(new ComponentName(this, MetroWidgetProvider.class));
         int[] ids = ConfigStore.configuredWidgetIds(this);
         for (int id : ids) {
+            if (!isLive(live, id)) {
+                continue;
+            }
             WidgetConfig cfg = ConfigStore.getConfig(this, id);
             if (cfg == null) {
                 continue;
@@ -319,6 +325,13 @@ public class MainActivity extends Activity {
         if (line == null || station == null) {
             return;
         }
+        int[] live = AppWidgetManager.getInstance(this)
+                .getAppWidgetIds(new ComponentName(this, MetroWidgetProvider.class));
+        if (!isLive(live, widgetId)) {
+            // 组件已被删除或 id 无效：不写入幽灵配置
+            finish();
+            return;
+        }
         WidgetConfig cfg = new WidgetConfig();
         cfg.lineCode = line.code;
         cfg.lineName = line.name;
@@ -334,6 +347,26 @@ public class MainActivity extends Activity {
             setResult(RESULT_OK, result);
         }
         finish();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!editing && !fromConfigure) {
+            renderListMode();
+        }
+    }
+
+    private static boolean isLive(int[] live, int id) {
+        if (live == null) {
+            return false;
+        }
+        for (int x : live) {
+            if (x == id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

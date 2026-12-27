@@ -27,6 +27,17 @@ public final class ConfigStore {
         return "res_" + id + "_" + suffix;
     }
 
+    private static final String[] RES_SUFFIXES = {
+            "firstArrival", "secondArrival", "firstMetro", "lastMetro", "versionNo",
+            "updatedLabel", "updatedAtMs", "error", "stationCode", "direction"
+    };
+
+    private static void clearResult(SharedPreferences.Editor e, int widgetId) {
+        for (String suffix : RES_SUFFIXES) {
+            e.remove(resKey(widgetId, suffix));
+        }
+    }
+
     public static void saveConfig(Context ctx, int widgetId, WidgetConfig cfg) {
         SharedPreferences.Editor e = prefs(ctx).edit();
         e.putString(cfgKey(widgetId, "lineCode"), cfg.lineCode);
@@ -35,6 +46,7 @@ public final class ConfigStore {
         e.putString(cfgKey(widgetId, "stationName"), cfg.stationName);
         e.putInt(cfgKey(widgetId, "direction"), cfg.direction);
         e.putString(cfgKey(widgetId, "terminus"), cfg.terminusName);
+        clearResult(e, widgetId);
         e.apply();
     }
 
@@ -90,6 +102,10 @@ public final class ConfigStore {
 
     public static void saveSuccess(Context ctx, int widgetId, MetroApi.PredictResult r,
                                    String updatedLabel, long updatedAtMs) {
+        WidgetConfig cfg = getConfig(ctx, widgetId);
+        if (cfg == null) {
+            return;
+        }
         SharedPreferences.Editor e = prefs(ctx).edit();
         e.putString(resKey(widgetId, "firstArrival"), r.firstArrivalTime);
         e.putString(resKey(widgetId, "secondArrival"), r.secondArrivalTime);
@@ -98,6 +114,8 @@ public final class ConfigStore {
         e.putString(resKey(widgetId, "versionNo"), r.versionNo);
         e.putString(resKey(widgetId, "updatedLabel"), updatedLabel);
         e.putLong(resKey(widgetId, "updatedAtMs"), updatedAtMs);
+        e.putString(resKey(widgetId, "stationCode"), cfg.stationCode);
+        e.putInt(resKey(widgetId, "direction"), cfg.direction);
         e.remove(resKey(widgetId, "error"));
         e.apply();
     }
@@ -105,6 +123,9 @@ public final class ConfigStore {
     /** 失败时只更新时间与错误信息，保留上一次成功的到站时间。 */
     public static void saveError(Context ctx, int widgetId, String message,
                                  String updatedLabel, long updatedAtMs) {
+        if (getConfig(ctx, widgetId) == null) {
+            return;
+        }
         SharedPreferences.Editor e = prefs(ctx).edit();
         e.putString(resKey(widgetId, "updatedLabel"), updatedLabel);
         e.putLong(resKey(widgetId, "updatedAtMs"), updatedAtMs);
@@ -123,6 +144,13 @@ public final class ConfigStore {
         r.updatedLabel = p.getString(resKey(widgetId, "updatedLabel"), null);
         r.updatedAtMs = p.getLong(resKey(widgetId, "updatedAtMs"), 0L);
         r.error = p.getString(resKey(widgetId, "error"), null);
+        r.stationCode = p.getString(resKey(widgetId, "stationCode"), null);
+        r.direction = p.getInt(resKey(widgetId, "direction"), 0);
+        WidgetConfig cfg = getConfig(ctx, widgetId);
+        if (cfg != null && r.stationCode != null
+                && (!r.stationCode.equals(cfg.stationCode) || r.direction != cfg.direction)) {
+            return null;
+        }
         return r;
     }
 

@@ -103,4 +103,35 @@ public class WidgetTextTest {
         assertEquals(0xFF1B1D21, vm.textColor);
         assertEquals("5号线", vm.badge);
     }
+
+    @Test
+    public void mismatchedResultFingerprintIsIgnored() {
+        StoredResult r = ok();
+        r.stationCode = "0114";
+        r.direction = 0;
+        WidgetText.Vm vm = WidgetText.build(cfg("01", "一号线", "尚双塘", "金盆丘/铜官窑巴士站", 0), r);
+        assertEquals("—", vm.t1);
+        assertEquals("—", vm.t2);
+        assertEquals("尚未更新", vm.updated);
+    }
+
+    @Test
+    public void mismatchedDirectionIsIgnored() {
+        StoredResult r = ok();
+        r.stationCode = "0101";
+        r.direction = 1;
+        WidgetText.Vm vm = WidgetText.build(cfg("01", "一号线", "尚双塘", "金盆丘/铜官窑巴士站", 0), r);
+        assertEquals("—", vm.t1);
+        assertEquals("尚未更新", vm.updated);
+    }
+
+    @Test
+    public void matchingFingerprintIsUsed() {
+        StoredResult r = ok();
+        r.stationCode = "0101";
+        r.direction = 0;
+        WidgetText.Vm vm = WidgetText.build(cfg("01", "一号线", "尚双塘", "金盆丘/铜官窑巴士站", 0), r);
+        assertEquals("10:31", vm.t1);
+        assertEquals("更新于 10:31", vm.updated);
+    }
 }
