@@ -306,6 +306,7 @@ public class MainActivity extends Activity {
         } else if (step == STEP_STATION) {
             MetroApi.Station st = (MetroApi.Station) row.data;
             selectedStationCode = st.code;
+            step = STEP_DIRECTION;
             renderCurrentStep();
         } else {
             saveAndFinish((Integer) row.data);

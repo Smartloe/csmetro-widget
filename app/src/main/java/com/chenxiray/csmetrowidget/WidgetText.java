@@ -2,6 +2,8 @@ package com.chenxiray.csmetrowidget;
 
 /** 把「配置 + 缓存结果」转成小组件要显示的文案（纯 Java，可单测）。 */
 public final class WidgetText {
+    public static final String TIPS = "到站预测时间仅供参考，请以列车实际到站时间为准";
+
     private WidgetText() {
     }
 
@@ -16,6 +18,7 @@ public final class WidgetText {
         public String last = "";
         public String updated = "";
         public String refreshHint = "";
+        public String tips = "";
         public int textColor;
     }
 
@@ -37,6 +40,7 @@ public final class WidgetText {
         vm.last = "末班 " + val(r == null ? null : r.lastMetroTime);
         vm.updated = footer(r);
         vm.refreshHint = "点按刷新 ↻";
+        vm.tips = TIPS;
         vm.textColor = LineStyle.textColor(cfg.lineCode);
         return vm;
     }

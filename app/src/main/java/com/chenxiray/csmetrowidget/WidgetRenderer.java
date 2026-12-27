@@ -29,6 +29,7 @@ public final class WidgetRenderer {
             views.setTextViewText(R.id.w_last, "");
             views.setTextViewText(R.id.w_updated, "");
             views.setTextViewText(R.id.w_refresh_hint, "");
+            views.setTextViewText(R.id.w_tips, "");
             views.setTextColor(R.id.w_station_name, 0xFFFFFFFF);
             views.setOnClickPendingIntent(R.id.widget_root, configurePendingIntent(context, widgetId));
         } else {
@@ -45,6 +46,7 @@ public final class WidgetRenderer {
             views.setTextViewText(R.id.w_last, vm.last);
             views.setTextViewText(R.id.w_updated, vm.updated);
             views.setTextViewText(R.id.w_refresh_hint, vm.refreshHint);
+            views.setTextViewText(R.id.w_tips, vm.tips);
             views.setOnClickPendingIntent(R.id.widget_root, refreshPendingIntent(context, widgetId));
         }
         AppWidgetManager.getInstance(context).updateAppWidget(widgetId, views);

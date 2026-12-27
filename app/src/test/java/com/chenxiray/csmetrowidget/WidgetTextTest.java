@@ -55,6 +55,7 @@ public class WidgetTextTest {
         assertEquals("尚双塘", vm.station);
         assertEquals("1号线", vm.badge);
         assertEquals("点按刷新 ↻", vm.refreshHint);
+        assertEquals("到站预测时间仅供参考，请以列车实际到站时间为准", vm.tips);
         assertEquals(0xFFFFFFFF, vm.textColor);
     }
 

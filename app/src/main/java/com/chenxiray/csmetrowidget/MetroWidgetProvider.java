@@ -53,6 +53,7 @@ public class MetroWidgetProvider extends AppWidgetProvider {
         if (!ACTION_REFRESH.equals(action) && !ACTION_TAP.equals(action)) {
             return;
         }
+        RefreshScheduler.schedule(context);
         int widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
         int[] ids = widgetId == AppWidgetManager.INVALID_APPWIDGET_ID
                 ? AppWidgetManager.getInstance(context)
