@@ -69,6 +69,8 @@ public class WidgetTextTest {
         assertEquals("10:38", vm.t2);
         assertEquals("首班 06:29", vm.first);
         assertEquals("更新失败 10:39", vm.updated);
+        assertTrue(vm.showArrivalLabels);
+        assertFalse(vm.outOfService);
     }
 
     @Test
@@ -133,5 +135,30 @@ public class WidgetTextTest {
         WidgetText.Vm vm = WidgetText.build(cfg("01", "一号线", "尚双塘", "金盆丘/铜官窑巴士站", 0), r);
         assertEquals("10:31", vm.t1);
         assertEquals("更新于 10:31", vm.updated);
+    }
+
+    @Test
+    public void outOfServiceShowsPromptAndUpdateTime() {
+        StoredResult r = ok();
+        r.error = "今日运营已结束";
+        r.outOfService = true;
+        r.updatedLabel = "23:28";
+        WidgetText.Vm vm = WidgetText.build(cfg("05", "五号线", "板塘冲", "水渡河", 0), r);
+        assertTrue(vm.outOfService);
+        assertFalse(vm.showArrivalLabels);
+        assertEquals("当前不在运营时间段", vm.t1);
+        assertEquals("", vm.t2);
+        assertEquals("更新于 23:28", vm.updated);
+        assertEquals("首班 06:29", vm.first);
+        assertEquals("末班 22:59", vm.last);
+    }
+
+    @Test
+    public void outOfServiceWithoutLabelFooter() {
+        StoredResult r = new StoredResult();
+        r.error = "今日运营已结束";
+        r.outOfService = true;
+        WidgetText.Vm vm = WidgetText.build(cfg("01", "一号线", "尚双塘", "金盆丘", 0), r);
+        assertEquals("尚未更新", vm.updated);
     }
 }

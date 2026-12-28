@@ -20,6 +20,9 @@ public final class WidgetText {
         public String refreshHint = "";
         public String tips = "";
         public int textColor;
+        /** 非运营时段：主区域显示提示语，隐藏到站标签与第 2 班。 */
+        public boolean outOfService;
+        public boolean showArrivalLabels = true;
     }
 
     public static Vm build(WidgetConfig cfg, StoredResult r) {
@@ -39,8 +42,16 @@ public final class WidgetText {
         vm.badge = LineStyle.badge(cfg.lineCode, cfg.lineName);
         vm.station = cfg.stationName == null ? "" : cfg.stationName;
         vm.direction = "往 " + (cfg.terminusName == null ? "" : cfg.terminusName) + " →";
-        vm.t1 = val(r == null ? null : r.firstArrivalTime);
-        vm.t2 = val(r == null ? null : r.secondArrivalTime);
+        boolean oos = r != null && r.outOfService;
+        vm.outOfService = oos;
+        if (oos) {
+            vm.showArrivalLabels = false;
+            vm.t1 = "当前不在运营时间段";
+            vm.t2 = "";
+        } else {
+            vm.t1 = val(r == null ? null : r.firstArrivalTime);
+            vm.t2 = val(r == null ? null : r.secondArrivalTime);
+        }
         vm.first = "首班 " + val(r == null ? null : r.firstMetroTime);
         vm.last = "末班 " + val(r == null ? null : r.lastMetroTime);
         vm.updated = footer(r);
@@ -56,6 +67,13 @@ public final class WidgetText {
 
     private static String footer(StoredResult r) {
         if (r == null) {
+            return "尚未更新";
+        }
+        if (r.outOfService) {
+            String label = r.updatedLabel;
+            if (label != null && !label.isEmpty()) {
+                return "更新于 " + label;
+            }
             return "尚未更新";
         }
         if (r.error != null) {

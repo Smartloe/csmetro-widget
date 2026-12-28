@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.TypedValue;
+import android.view.View;
 import android.widget.RemoteViews;
 
 /** 把 WidgetText 的视图模型渲染到 RemoteViews。 */
@@ -30,6 +32,10 @@ public final class WidgetRenderer {
             views.setTextViewText(R.id.w_updated, "");
             views.setTextViewText(R.id.w_refresh_hint, "");
             views.setTextViewText(R.id.w_tips, "");
+            views.setViewVisibility(R.id.w_label1, View.VISIBLE);
+            views.setViewVisibility(R.id.w_label2, View.VISIBLE);
+            views.setViewVisibility(R.id.w_t2, View.VISIBLE);
+            views.setTextViewTextSize(R.id.w_t1, TypedValue.COMPLEX_UNIT_SP, 28f);
             views.setTextColor(R.id.w_station_name, 0xFFFFFFFF);
             views.setOnClickPendingIntent(R.id.widget_root, configurePendingIntent(context, widgetId));
         } else {
@@ -42,6 +48,17 @@ public final class WidgetRenderer {
             views.setTextColor(R.id.w_direction, vm.textColor);
             views.setTextViewText(R.id.w_t1, vm.t1);
             views.setTextViewText(R.id.w_t2, vm.t2);
+            if (vm.outOfService) {
+                views.setViewVisibility(R.id.w_label1, View.GONE);
+                views.setViewVisibility(R.id.w_label2, View.GONE);
+                views.setViewVisibility(R.id.w_t2, View.GONE);
+                views.setTextViewTextSize(R.id.w_t1, TypedValue.COMPLEX_UNIT_SP, 15f);
+            } else {
+                views.setViewVisibility(R.id.w_label1, View.VISIBLE);
+                views.setViewVisibility(R.id.w_label2, View.VISIBLE);
+                views.setViewVisibility(R.id.w_t2, View.VISIBLE);
+                views.setTextViewTextSize(R.id.w_t1, TypedValue.COMPLEX_UNIT_SP, 28f);
+            }
             views.setTextViewText(R.id.w_first, vm.first);
             views.setTextViewText(R.id.w_last, vm.last);
             views.setTextViewText(R.id.w_updated, vm.updated);

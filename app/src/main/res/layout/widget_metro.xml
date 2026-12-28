@@ -80,6 +80,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/w_label1"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="第 1 班"
@@ -104,6 +105,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/w_label2"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="第 2 班"
