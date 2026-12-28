@@ -1,5 +1,9 @@
 plugins { id 'com.android.application' }
 
+def versionCodeProp = (project.findProperty('versionCode') ?: '1').toString().toInteger()
+def versionNameProp = (project.findProperty('versionName') ?: '1.0').toString()
+def keystorePath = System.getenv('RELEASE_KEYSTORE_PATH')
+
 android {
     namespace 'com.chenxiray.csmetrowidget'
     compileSdk 37
@@ -9,8 +13,24 @@ android {
         applicationId 'com.chenxiray.csmetrowidget'
         minSdk 26
         targetSdk 36
-        versionCode 1
-        versionName '1.0'
+        versionCode versionCodeProp
+        versionName versionNameProp
+    }
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('RELEASE_KEYSTORE_PASSWORD') ?: ''
+                keyAlias System.getenv('RELEASE_KEY_ALIAS') ?: ''
+                keyPassword System.getenv('RELEASE_KEY_PASSWORD') ?: ''
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
