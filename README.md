@@ -12,6 +12,9 @@
 - 失败降级：请求失败时保留上次数据，底部显示 `更新失败 HH:mm`；无缓存显示 `—` / `尚未更新`。
 - 从桌面图标打开应用可看到已添加的组件列表，点进去可重新选线路 / 站点 / 方向。
 - 站点表优先 `param/get` + `stations/get` 并缓存到 SharedPreferences；离线时用打包的兜底站点表 `res/raw/stations_fallback.json`。
+- 非运营时段（服务端返回「今日运营已结束」等）主区域显示「当前不在运营时间段」，底栏显示「更新于 HH:mm」而不是「更新失败」。
+- 应用内自动更新：打开应用自动检查 GitHub 最新 Release（24 小时节流），列表底部也有「检查更新」；发现新版后点击下载并调起系统安装器（`REQUEST_INSTALL_PACKAGES` + `PackageInstaller`）。
+- 推送到 `main` 后 GitHub Actions 自动跑单测、用 debug keystore 签名打包，并发布 Release（APK 资产），供应用内自动更新拉取。
 
 ## 构建
 
