@@ -4,15 +4,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.PackageInstaller;
-import android.app.PendingIntent;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -30,9 +25,9 @@ import java.util.function.Consumer;
 public final class Updater {
     public static final String GITHUB_REPO = "Smartloe/csmetro-widget";
     public static final String LATEST_RELEASE_URL =
-            "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
-    public static final String ACTION_INSTALL_RESULT = "com.chenxiray.csmetrowidget.INSTALL_RESULT";
+            "https://github.com/" + GITHUB_REPO + "/releases/latest";
     private static final int TIMEOUT_MS = 5000;
+    private static final String TAG = "Updater";
 
     private Updater() {
     }
@@ -43,61 +38,34 @@ public final class Updater {
         public String apkUrl;
     }
 
-    /** 解析 GitHub latest release JSON；缺少可用字段时返回 null。 */
-    public static ReleaseInfo parseLatest(String json) {
-        if (json == null || json.isEmpty()) {
+    /**
+     * 解析 releases/latest 的 302 Location（形如 .../releases/tag/v1.0.12）。
+     * 不走 GitHub API，避免共享 IP 下未认证请求 60 次/小时的限流。
+     */
+    public static ReleaseInfo parseLatestLocation(String location) {
+        if (location == null) {
             return null;
         }
-        try {
-            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-            String tag = string(root, "tag_name");
-            if (!tag.startsWith("v") || tag.length() < 2) {
-                return null;
-            }
-            int versionCode = -1;
-            String body = string(root, "body");
-            for (String line : body.split("\\r?\\n")) {
-                if (line.startsWith("versionCode=")) {
-                    versionCode = Integer.parseInt(line.substring("versionCode=".length()).trim());
-                    break;
-                }
-            }
-            if (versionCode <= 0) {
-                return null;
-            }
-            String apkUrl = null;
-            JsonElement assetsEl = root.get("assets");
-            if (assetsEl != null && assetsEl.isJsonArray()) {
-                JsonArray assets = assetsEl.getAsJsonArray();
-                for (JsonElement el : assets) {
-                    if (!el.isJsonObject()) {
-                        continue;
-                    }
-                    JsonObject a = el.getAsJsonObject();
-                    String name = string(a, "name");
-                    String url = string(a, "browser_download_url");
-                    if (name.endsWith(".apk") && !url.isEmpty()) {
-                        apkUrl = url;
-                        break;
-                    }
-                }
-            }
-            if (apkUrl == null) {
-                return null;
-            }
-            ReleaseInfo info = new ReleaseInfo();
-            info.versionCode = versionCode;
-            info.versionName = tag.substring(1);
-            info.apkUrl = apkUrl;
-            return info;
-        } catch (RuntimeException e) {
+        int idx = location.lastIndexOf("/releases/tag/");
+        if (idx < 0) {
             return null;
         }
-    }
-
-    private static String string(JsonObject o, String key) {
-        JsonElement e = o.get(key);
-        return e == null || e.isJsonNull() ? "" : e.getAsString();
+        String tag = location.substring(idx + "/releases/tag/".length());
+        int cut = tag.indexOf('?');
+        if (cut >= 0) {
+            tag = tag.substring(0, cut);
+        }
+        if (!tag.matches("v1\\.0\\.\\d+")) {
+            return null;
+        }
+        String versionName = tag.substring(1);
+        int run = Integer.parseInt(versionName.substring("1.0.".length()));
+        ReleaseInfo info = new ReleaseInfo();
+        info.versionCode = 1000 + run;
+        info.versionName = versionName;
+        info.apkUrl = "https://github.com/" + GITHUB_REPO + "/releases/download/" + tag
+                + "/csmetro-widget-" + tag + ".apk";
+        return info;
     }
 
     public static int installedVersionCode(Context ctx) {
@@ -134,16 +102,19 @@ public final class Updater {
                 conn = (HttpURLConnection) new URL(LATEST_RELEASE_URL).openConnection();
                 conn.setConnectTimeout(TIMEOUT_MS);
                 conn.setReadTimeout(TIMEOUT_MS);
-                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setInstanceFollowRedirects(false);
                 conn.setRequestProperty("User-Agent", "csmetro-widget");
-                if (conn.getResponseCode() == 200) {
-                    ReleaseInfo latest = parseLatest(readString(conn.getInputStream()));
+                int code = conn.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    ReleaseInfo latest = parseLatestLocation(conn.getHeaderField("Location"));
                     if (latest != null && latest.versionCode > installedVersionCode(appCtx)) {
                         result = latest;
                     }
+                } else {
+                    Log.w(TAG, "update check http " + code);
                 }
-            } catch (Exception ignored) {
-                // 检查更新失败不影响正常使用
+            } catch (Exception e) {
+                Log.w(TAG, "update check failed", e);
             } finally {
                 if (conn != null) {
                     conn.disconnect();
@@ -164,7 +135,9 @@ public final class Updater {
             conn.setReadTimeout(15000);
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", "csmetro-widget");
-            if (conn.getResponseCode() != 200) {
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                Log.w(TAG, "download http " + code);
                 return false;
             }
             long expected = conn.getContentLengthLong();
@@ -178,14 +151,18 @@ public final class Updater {
                 }
             }
             if (total <= 0 || (expected > 0 && total != expected)) {
+                Log.w(TAG, "download size mismatch total=" + total + " expected=" + expected);
                 tmp.delete();
                 return false;
             }
             if (dest.exists()) {
                 dest.delete();
             }
-            return tmp.renameTo(dest);
+            boolean renamed = tmp.renameTo(dest);
+            Log.i(TAG, "downloaded " + total + " bytes renamed=" + renamed);
+            return renamed;
         } catch (Exception e) {
+            Log.w(TAG, "download failed", e);
             tmp.delete();
             return false;
         } finally {
@@ -195,41 +172,22 @@ public final class Updater {
         }
     }
 
-    /** 通过 PackageInstaller 会话安装 APK，系统会弹出确认界面。 */
+    /**
+     * 调起系统安装器安装 APK。MIUI 12（Android 12）会拒绝 PackageInstaller 会话安装
+     * （「sdk version too low」），统一走 content:// + ACTION_VIEW 兼容新旧系统。
+     */
     public static void install(Context ctx, File apk) {
-        PackageInstaller installer = ctx.getSystemService(PackageInstaller.class);
-        if (installer == null) {
-            return;
-        }
-        int sessionId = -1;
+        Uri uri = UpdateApkProvider.uriFor(apk);
+        Intent intent = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            PackageInstaller.SessionParams params =
-                    new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            params.setSize(apk.length());
-            sessionId = installer.createSession(params);
-            Intent intent = new Intent(ctx, InstallResultReceiver.class).setAction(ACTION_INSTALL_RESULT);
-            PendingIntent pending = PendingIntent.getBroadcast(ctx, sessionId, intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-            try (PackageInstaller.Session session = installer.openSession(sessionId);
-                 FileInputStream in = new FileInputStream(apk);
-                 OutputStream out = session.openWrite("base.apk", 0, apk.length())) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                }
-                session.fsync(out);
-                session.commit(pending.getIntentSender());
-            }
+            ctx.startActivity(intent);
         } catch (Exception e) {
-            if (sessionId != -1) {
-                try {
-                    installer.abandonSession(sessionId);
-                } catch (Exception ignored) {
-                    // 清理失败无需处理
-                }
-            }
-            InstallResultReceiver.toast(ctx, "安装启动失败：" + e.getMessage());
+            Log.w(TAG, "start installer failed", e);
+            new Handler(Looper.getMainLooper()).post(() ->
+                    android.widget.Toast.makeText(ctx.getApplicationContext(),
+                            "无法打开系统安装界面", android.widget.Toast.LENGTH_SHORT).show());
         }
     }
 

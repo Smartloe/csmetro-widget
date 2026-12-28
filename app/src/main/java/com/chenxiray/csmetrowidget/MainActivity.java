@@ -300,6 +300,8 @@ public class MainActivity extends Activity {
     }
 
     private void installDownloaded(File apk) {
+        android.util.Log.i("Updater", "installDownloaded canInstall="
+                + getPackageManager().canRequestPackageInstalls() + " exists=" + apk.exists());
         if (!getPackageManager().canRequestPackageInstalls()) {
             pendingInstallApk = apk;
             try {

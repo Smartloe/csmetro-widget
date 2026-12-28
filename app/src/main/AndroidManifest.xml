@@ -22,9 +22,11 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name=".InstallResultReceiver"
-            android:exported="false" />
+        <provider
+            android:name=".UpdateApkProvider"
+            android:authorities="com.chenxiray.csmetrowidget.updateapk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <receiver
             android:name=".MetroWidgetProvider"
