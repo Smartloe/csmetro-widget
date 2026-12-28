@@ -34,6 +34,7 @@ public final class WidgetRenderer {
             views.setTextViewText(R.id.w_tips, "");
             views.setViewVisibility(R.id.w_label1, View.VISIBLE);
             views.setViewVisibility(R.id.w_label2, View.VISIBLE);
+            views.setViewVisibility(R.id.w_t2_box, View.VISIBLE);
             views.setViewVisibility(R.id.w_t2, View.VISIBLE);
             views.setTextViewTextSize(R.id.w_t1, TypedValue.COMPLEX_UNIT_SP, 28f);
             views.setTextColor(R.id.w_station_name, 0xFFFFFFFF);
@@ -51,11 +52,13 @@ public final class WidgetRenderer {
             if (vm.outOfService) {
                 views.setViewVisibility(R.id.w_label1, View.GONE);
                 views.setViewVisibility(R.id.w_label2, View.GONE);
+                views.setViewVisibility(R.id.w_t2_box, View.GONE);
                 views.setViewVisibility(R.id.w_t2, View.GONE);
                 views.setTextViewTextSize(R.id.w_t1, TypedValue.COMPLEX_UNIT_SP, 15f);
             } else {
                 views.setViewVisibility(R.id.w_label1, View.VISIBLE);
                 views.setViewVisibility(R.id.w_label2, View.VISIBLE);
+                views.setViewVisibility(R.id.w_t2_box, View.VISIBLE);
                 views.setViewVisibility(R.id.w_t2, View.VISIBLE);
                 views.setTextViewTextSize(R.id.w_t1, TypedValue.COMPLEX_UNIT_SP, 28f);
             }

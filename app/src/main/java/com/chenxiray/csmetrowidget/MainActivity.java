@@ -6,9 +6,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -47,8 +45,8 @@ public class MainActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private RowAdapter adapter;
     private Updater.ReleaseInfo updateInfo;
-    private File pendingInstallApk;
     private boolean downloading;
+    private boolean checking;
 
     private static final class Row {
         String text;
@@ -115,6 +113,7 @@ public class MainActivity extends Activity {
             prefillFromExistingConfig();
             renderCurrentStep();
         } else {
+            updateInfo = Updater.deserialize(ConfigStore.getUpdaterInfo(this));
             renderListMode();
             autoCheckIfDue();
         }
@@ -245,21 +244,34 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdate(boolean manual) {
+        if (checking) {
+            return;
+        }
+        checking = true;
         if (manual && hintView != null) {
             hintView.setText("正在检查更新…");
         }
-        ConfigStore.setUpdaterLastCheckMs(this, System.currentTimeMillis());
-        Updater.checkAsync(this, info -> {
+        Updater.checkAsync(this, result -> {
+            checking = false;
             if (isFinishing() || isDestroyed()) {
                 return;
             }
-            updateInfo = info;
+            if (result.failed) {
+                // 失败时保留已知的更新信息，不误报「已是最新」
+                if (manual && hintView != null) {
+                    hintView.setText("检查更新失败，请稍后重试");
+                }
+                return;
+            }
+            ConfigStore.setUpdaterLastCheckMs(this, System.currentTimeMillis());
+            updateInfo = result.update;
+            ConfigStore.setUpdaterInfo(this, Updater.serialize(result.update));
             if (editing || fromConfigure) {
                 return;
             }
             renderListMode();
-            if (info != null) {
-                hintView.setText("发现新版本 v" + info.versionName);
+            if (result.update != null) {
+                hintView.setText("发现新版本 v" + result.update.versionName);
             } else if (manual) {
                 hintView.setText("当前已是最新版本");
             }
@@ -300,20 +312,8 @@ public class MainActivity extends Activity {
     }
 
     private void installDownloaded(File apk) {
-        android.util.Log.i("Updater", "installDownloaded canInstall="
-                + getPackageManager().canRequestPackageInstalls() + " exists=" + apk.exists());
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            pendingInstallApk = apk;
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + getPackageName())));
-            } catch (Exception e) {
-                pendingInstallApk = null;
-                Updater.install(this, apk);
-            }
-            return;
-        }
-        pendingInstallApk = null;
+        // 直接交系统安装器/ACTION_VIEW 处理来源确认（含 MIUI 自己的确认页），
+        // 不再依赖「安装未知应用」设置页列不列出本应用。
         Updater.install(this, apk);
     }
 
@@ -455,12 +455,6 @@ public class MainActivity extends Activity {
         super.onResume();
         if (!editing && !fromConfigure) {
             renderListMode();
-        }
-        if (pendingInstallApk != null && pendingInstallApk.exists()
-                && getPackageManager().canRequestPackageInstalls()) {
-            File apk = pendingInstallApk;
-            pendingInstallApk = null;
-            Updater.install(this, apk);
         }
     }
 

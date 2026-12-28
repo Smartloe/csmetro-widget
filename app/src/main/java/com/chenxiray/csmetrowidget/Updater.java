@@ -9,16 +9,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
 /** 从 GitHub Release 检查、下载并安装新版 APK。 */
@@ -36,6 +32,44 @@ public final class Updater {
         public int versionCode;
         public String versionName;
         public String apkUrl;
+    }
+
+    /** 检查更新的三态结果：update 非空=有新版；failed=true=检查失败；否则=已是最新。 */
+    public static final class CheckResult {
+        public final ReleaseInfo update;
+        public final boolean failed;
+
+        public CheckResult(ReleaseInfo update, boolean failed) {
+            this.update = update;
+            this.failed = failed;
+        }
+    }
+
+    static String serialize(ReleaseInfo info) {
+        if (info == null) {
+            return "none";
+        }
+        return info.versionCode + "|" + info.versionName + "|" + info.apkUrl;
+    }
+
+    static ReleaseInfo deserialize(String saved) {
+        if (saved == null || saved.isEmpty() || "none".equals(saved)) {
+            return null;
+        }
+        String[] parts = saved.split("\\|", 3);
+        if (parts.length != 3 || parts[1].isEmpty()
+                || !parts[2].startsWith("https://github.com/" + GITHUB_REPO + "/")) {
+            return null;
+        }
+        try {
+            ReleaseInfo info = new ReleaseInfo();
+            info.versionCode = Integer.parseInt(parts[0]);
+            info.versionName = parts[1];
+            info.apkUrl = parts[2];
+            return info;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**
@@ -90,13 +124,14 @@ public final class Updater {
     }
 
     /**
-     * 后台检查最新 Release。只要检查完成就会在主线程回调：有新版传入 info，已是最新或失败传 null。
+     * 后台检查最新 Release，在主线程回调三态结果。
      */
-    public static void checkAsync(Context ctx, Consumer<ReleaseInfo> cb) {
+    public static void checkAsync(Context ctx, Consumer<CheckResult> cb) {
         final Context appCtx = ctx.getApplicationContext();
         final Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             ReleaseInfo result = null;
+            boolean failed = false;
             HttpURLConnection conn = null;
             try {
                 conn = (HttpURLConnection) new URL(LATEST_RELEASE_URL).openConnection();
@@ -107,20 +142,25 @@ public final class Updater {
                 int code = conn.getResponseCode();
                 if (code >= 300 && code < 400) {
                     ReleaseInfo latest = parseLatestLocation(conn.getHeaderField("Location"));
-                    if (latest != null && latest.versionCode > installedVersionCode(appCtx)) {
+                    if (latest == null) {
+                        failed = true;
+                        Log.w(TAG, "unexpected release location");
+                    } else if (latest.versionCode > installedVersionCode(appCtx)) {
                         result = latest;
                     }
                 } else {
+                    failed = true;
                     Log.w(TAG, "update check http " + code);
                 }
             } catch (Exception e) {
+                failed = true;
                 Log.w(TAG, "update check failed", e);
             } finally {
                 if (conn != null) {
                     conn.disconnect();
                 }
             }
-            final ReleaseInfo out = result;
+            final CheckResult out = new CheckResult(result, failed);
             main.post(() -> cb.accept(out));
         }, "metro-update-check").start();
     }
@@ -188,18 +228,6 @@ public final class Updater {
             new Handler(Looper.getMainLooper()).post(() ->
                     android.widget.Toast.makeText(ctx.getApplicationContext(),
                             "无法打开系统安装界面", android.widget.Toast.LENGTH_SHORT).show());
-        }
-    }
-
-    private static String readString(InputStream in) throws IOException {
-        try (InputStream input = in) {
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            int n;
-            while ((n = input.read(b)) > 0) {
-                buf.write(b, 0, n);
-            }
-            return new String(buf.toByteArray(), StandardCharsets.UTF_8);
         }
     }
 }

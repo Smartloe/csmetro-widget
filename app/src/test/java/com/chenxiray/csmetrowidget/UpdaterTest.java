@@ -31,4 +31,23 @@ public class UpdaterTest {
         assertEquals("https://github.com/Smartloe/csmetro-widget/releases/latest",
                 Updater.LATEST_RELEASE_URL);
     }
+
+    @Test
+    public void serializesAndRestoresUpdateInfo() {
+        Updater.ReleaseInfo info = Updater.parseLatestLocation(
+                "https://github.com/Smartloe/csmetro-widget/releases/tag/v1.0.12");
+        String saved = Updater.serialize(info);
+        Updater.ReleaseInfo restored = Updater.deserialize(saved);
+        assertEquals(1012, restored.versionCode);
+        assertEquals("1.0.12", restored.versionName);
+        assertEquals(info.apkUrl, restored.apkUrl);
+    }
+
+    @Test
+    public void rejectsInvalidStoredUpdateInfo() {
+        assertNull(Updater.deserialize(null));
+        assertNull(Updater.deserialize(""));
+        assertNull(Updater.deserialize("none"));
+        assertNull(Updater.deserialize("bad|data"));
+    }
 }

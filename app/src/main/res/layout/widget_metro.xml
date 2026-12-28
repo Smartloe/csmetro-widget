@@ -91,6 +91,8 @@
                         android:id="@+id/w_t1"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="—"
                         android:textColor="#1B1D21"
                         android:textSize="28sp"
@@ -98,6 +100,7 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/w_t2_box"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom"

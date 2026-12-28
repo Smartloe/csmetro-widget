@@ -12,6 +12,7 @@ public final class ConfigStore {
     private static final String PREFS = "metro_widget";
     private static final String KEY_STATIONS_JSON = "stations_json";
     private static final String KEY_UPDATER_LAST_CHECK_MS = "updater_last_check_ms";
+    private static final String KEY_UPDATER_INFO = "updater_info";
 
     private ConfigStore() {
     }
@@ -172,5 +173,13 @@ public final class ConfigStore {
 
     public static void setUpdaterLastCheckMs(Context ctx, long ms) {
         prefs(ctx).edit().putLong(KEY_UPDATER_LAST_CHECK_MS, ms).apply();
+    }
+
+    public static String getUpdaterInfo(Context ctx) {
+        return prefs(ctx).getString(KEY_UPDATER_INFO, null);
+    }
+
+    public static void setUpdaterInfo(Context ctx, String info) {
+        prefs(ctx).edit().putString(KEY_UPDATER_INFO, info).apply();
     }
 }
