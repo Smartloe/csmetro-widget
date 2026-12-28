@@ -6,7 +6,9 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +29,8 @@ public class MainActivity extends Activity {
     private static final int STEP_LINE = 0;
     private static final int STEP_STATION = 1;
     private static final int STEP_DIRECTION = 2;
+    private static final String CHECK_UPDATE = "check_update";
+    private static final long UPDATE_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000;
 
     private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
     private boolean fromConfigure;
@@ -41,9 +46,12 @@ public class MainActivity extends Activity {
     private ListView listView;
     private final List<Row> rows = new ArrayList<>();
     private RowAdapter adapter;
+    private Updater.ReleaseInfo updateInfo;
+    private File pendingInstallApk;
+    private boolean downloading;
 
     private static final class Row {
-        final String text;
+        String text;
         final Object data;
         final boolean enabled;
 
@@ -108,6 +116,7 @@ public class MainActivity extends Activity {
             renderCurrentStep();
         } else {
             renderListMode();
+            autoCheckIfDue();
         }
         refreshStationsAsync();
     }
@@ -221,7 +230,89 @@ public class MainActivity extends Activity {
         if (rows.isEmpty()) {
             rows.add(new Row("还没有添加小组件", null, false));
         }
+        if (updateInfo != null) {
+            rows.add(0, new Row("发现新版本 v" + updateInfo.versionName + "，点按下载安装", updateInfo, true));
+        }
+        rows.add(new Row("检查更新（当前 v" + Updater.installedVersionName(this) + "）", CHECK_UPDATE, true));
         adapter.notifyDataSetChanged();
+    }
+
+    private void autoCheckIfDue() {
+        long last = ConfigStore.getUpdaterLastCheckMs(this);
+        if (System.currentTimeMillis() - last > UPDATE_CHECK_INTERVAL_MS) {
+            checkForUpdate(false);
+        }
+    }
+
+    private void checkForUpdate(boolean manual) {
+        if (manual && hintView != null) {
+            hintView.setText("正在检查更新…");
+        }
+        ConfigStore.setUpdaterLastCheckMs(this, System.currentTimeMillis());
+        Updater.checkAsync(this, info -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            updateInfo = info;
+            if (editing || fromConfigure) {
+                return;
+            }
+            renderListMode();
+            if (info != null) {
+                hintView.setText("发现新版本 v" + info.versionName);
+            } else if (manual) {
+                hintView.setText("当前已是最新版本");
+            }
+        });
+    }
+
+    private void setUpdateRowText(String text) {
+        for (Row r : rows) {
+            if (r.data instanceof Updater.ReleaseInfo) {
+                r.text = text;
+                adapter.notifyDataSetChanged();
+                return;
+            }
+        }
+    }
+
+    private void startDownload(Updater.ReleaseInfo info) {
+        if (downloading) {
+            return;
+        }
+        downloading = true;
+        setUpdateRowText("正在下载更新…");
+        final File dest = new File(getCacheDir(), "update.apk");
+        new Thread(() -> {
+            final boolean ok = Updater.download(info.apkUrl, dest);
+            runOnUiThread(() -> {
+                downloading = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!ok) {
+                    setUpdateRowText("下载失败，点按重试");
+                    return;
+                }
+                installDownloaded(dest);
+            });
+        }, "metro-update-download").start();
+    }
+
+    private void installDownloaded(File apk) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            pendingInstallApk = apk;
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                pendingInstallApk = null;
+                Updater.install(this, apk);
+            }
+            return;
+        }
+        pendingInstallApk = null;
+        Updater.install(this, apk);
     }
 
     private void renderCurrentStep() {
@@ -295,6 +386,14 @@ public class MainActivity extends Activity {
             return;
         }
         if (!editing) {
+            if (row.data instanceof Updater.ReleaseInfo) {
+                startDownload((Updater.ReleaseInfo) row.data);
+                return;
+            }
+            if (CHECK_UPDATE.equals(row.data)) {
+                checkForUpdate(true);
+                return;
+            }
             widgetId = (Integer) row.data;
             editing = true;
             step = STEP_LINE;
@@ -354,6 +453,12 @@ public class MainActivity extends Activity {
         super.onResume();
         if (!editing && !fromConfigure) {
             renderListMode();
+        }
+        if (pendingInstallApk != null && pendingInstallApk.exists()
+                && getPackageManager().canRequestPackageInstalls()) {
+            File apk = pendingInstallApk;
+            pendingInstallApk = null;
+            Updater.install(this, apk);
         }
     }
 

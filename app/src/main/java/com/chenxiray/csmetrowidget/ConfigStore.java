@@ -11,6 +11,7 @@ import java.util.List;
 public final class ConfigStore {
     private static final String PREFS = "metro_widget";
     private static final String KEY_STATIONS_JSON = "stations_json";
+    private static final String KEY_UPDATER_LAST_CHECK_MS = "updater_last_check_ms";
 
     private ConfigStore() {
     }
@@ -163,5 +164,13 @@ public final class ConfigStore {
 
     public static String getStationsJson(Context ctx) {
         return prefs(ctx).getString(KEY_STATIONS_JSON, null);
+    }
+
+    public static long getUpdaterLastCheckMs(Context ctx) {
+        return prefs(ctx).getLong(KEY_UPDATER_LAST_CHECK_MS, 0L);
+    }
+
+    public static void setUpdaterLastCheckMs(Context ctx, long ms) {
+        prefs(ctx).edit().putLong(KEY_UPDATER_LAST_CHECK_MS, ms).apply();
     }
 }
