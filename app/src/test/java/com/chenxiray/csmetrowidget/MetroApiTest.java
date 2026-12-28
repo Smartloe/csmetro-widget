@@ -1,6 +1,7 @@
 package com.chenxiray.csmetrowidget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -139,6 +140,15 @@ public class MetroApiTest {
         assertTrue(obj.get("sign").getAsString().length() > 40);
         JsonObject empty = JsonParser.parseString(MetroApi.buildRequestJson(new LinkedHashMap<>())).getAsJsonObject();
         assertTrue(empty.get("data").isJsonPrimitive() && empty.get("data").getAsString().equals(""));
+    }
+
+
+    @Test
+    public void outOfServiceMessagesAreClassified() {
+        assertTrue(MetroApi.isOutOfServiceMessage("今日运营已结束"));
+        assertTrue(MetroApi.isOutOfServiceMessage("当前不在运营时间"));
+        assertFalse(MetroApi.isOutOfServiceMessage("网络异常"));
+        assertFalse(MetroApi.isOutOfServiceMessage(null));
     }
 
     @Test

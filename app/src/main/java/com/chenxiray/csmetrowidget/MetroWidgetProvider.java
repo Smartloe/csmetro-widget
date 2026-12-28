@@ -126,7 +126,8 @@ public class MetroWidgetProvider extends AppWidgetProvider {
             if (!sameConfig(context, widgetId, cfg)) {
                 return;
             }
-            ConfigStore.saveError(context, widgetId, e.getMessage(), label, now);
+            boolean oos = e instanceof MetroApi.ApiException && ((MetroApi.ApiException) e).outOfService;
+            ConfigStore.saveError(context, widgetId, e.getMessage(), label, now, oos);
         }
         WidgetRenderer.update(context, widgetId);
     }

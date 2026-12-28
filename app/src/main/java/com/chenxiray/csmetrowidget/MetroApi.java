@@ -257,7 +257,8 @@ public final class MetroApi {
         String code = optString(root, "code");
         if (!"0000".equals(code)) {
             String message = optString(root, "message");
-            throw new ApiException(message.isEmpty() ? "接口失败(" + code + ")" : message);
+            boolean oos = isOutOfServiceMessage(message);
+            throw new ApiException(message.isEmpty() ? "接口失败(" + code + ")" : message, oos);
         }
         JsonElement data = root.get("data");
         if (data == null || data.isJsonNull()) {
@@ -275,6 +276,16 @@ public final class MetroApi {
             }
         }
         return data.isJsonObject() ? data.getAsJsonObject() : new JsonObject();
+    }
+
+    /** 服务端在非运营时段返回的业务错误文案（如「今日运营已结束」），不是真正的失败。 */
+    static boolean isOutOfServiceMessage(String message) {
+        if (message == null || message.isEmpty()) {
+            return false;
+        }
+        return message.contains("运营已结束")
+                || message.contains("不在运营时间")
+                || message.contains("非运营时间");
     }
 
     private static String optString(JsonObject o, String key) {
@@ -321,8 +332,15 @@ public final class MetroApi {
     }
 
     public static class ApiException extends Exception {
+        public final boolean outOfService;
+
         public ApiException(String message) {
+            this(message, false);
+        }
+
+        public ApiException(String message, boolean outOfService) {
             super(message);
+            this.outOfService = outOfService;
         }
     }
 }

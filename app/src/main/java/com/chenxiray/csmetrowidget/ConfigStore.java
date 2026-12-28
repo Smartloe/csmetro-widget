@@ -29,7 +29,7 @@ public final class ConfigStore {
 
     private static final String[] RES_SUFFIXES = {
             "firstArrival", "secondArrival", "firstMetro", "lastMetro", "versionNo",
-            "updatedLabel", "updatedAtMs", "error", "stationCode", "direction"
+            "updatedLabel", "updatedAtMs", "error", "errorKind", "stationCode", "direction"
     };
 
     private static void clearResult(SharedPreferences.Editor e, int widgetId) {
@@ -117,12 +117,13 @@ public final class ConfigStore {
         e.putString(resKey(widgetId, "stationCode"), cfg.stationCode);
         e.putInt(resKey(widgetId, "direction"), cfg.direction);
         e.remove(resKey(widgetId, "error"));
+        e.remove(resKey(widgetId, "errorKind"));
         e.apply();
     }
 
     /** 失败时只更新时间与错误信息，保留上一次成功的到站时间。 */
     public static void saveError(Context ctx, int widgetId, String message,
-                                 String updatedLabel, long updatedAtMs) {
+                                 String updatedLabel, long updatedAtMs, boolean outOfService) {
         if (getConfig(ctx, widgetId) == null) {
             return;
         }
@@ -130,6 +131,7 @@ public final class ConfigStore {
         e.putString(resKey(widgetId, "updatedLabel"), updatedLabel);
         e.putLong(resKey(widgetId, "updatedAtMs"), updatedAtMs);
         e.putString(resKey(widgetId, "error"), message == null ? "" : message);
+        e.putString(resKey(widgetId, "errorKind"), outOfService ? "outOfService" : "error");
         e.apply();
     }
 
@@ -144,6 +146,7 @@ public final class ConfigStore {
         r.updatedLabel = p.getString(resKey(widgetId, "updatedLabel"), null);
         r.updatedAtMs = p.getLong(resKey(widgetId, "updatedAtMs"), 0L);
         r.error = p.getString(resKey(widgetId, "error"), null);
+        r.outOfService = "outOfService".equals(p.getString(resKey(widgetId, "errorKind"), null));
         r.stationCode = p.getString(resKey(widgetId, "stationCode"), null);
         r.direction = p.getInt(resKey(widgetId, "direction"), 0);
         WidgetConfig cfg = getConfig(ctx, widgetId);
